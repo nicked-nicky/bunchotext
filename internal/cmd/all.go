@@ -11,6 +11,7 @@ import (
 var (
 	respectGitignore bool // Enable .gitignore pattern matching
 	useIgnoreDirs    bool // Enable skipping of standard ignored directories
+	noIgnoreDirs     bool // Explicitly include ALL directories (overrides useIgnoreDirs)
 )
 
 // allCmd implements the "all" subcommand which bundles every text file
@@ -62,12 +63,12 @@ func init() {
 	// Local flags for 'all' mode only
 	allCmd.Flags().BoolVar(&respectGitignore, "gitignore", false, "Respect .gitignore rules when scanning")
 	allCmd.Flags().BoolVar(&useIgnoreDirs, "use-ignore-dirs", true, "Exclude standard directories like .git, node_modules, vendor (default: true)")
-	allCmd.Flags().BoolVar(&useIgnoreDirs, "no-ignore-dirs", false, "Include all directories, even .git, node_modules, etc. (overrides --use-ignore-dirs)")
+	allCmd.Flags().BoolVar(&noIgnoreDirs, "no-ignore-dirs", false, "Include all directories, even .git, node_modules, etc. (overrides --use-ignore-dirs)")
 
-	// Handle mutual exclusivity: --no-ignore-dirs explicitly disables IgnoreDirs
+	// Resolve mutual exclusivity: --no-ignore-dirs explicitly disables IgnoreDirs
 	allCmd.PreRun = func(cmd *cobra.Command, args []string) {
 		if cmd.Flags().Changed("no-ignore-dirs") {
-			useIgnoreDirs = false
+			useIgnoreDirs = !noIgnoreDirs
 		}
 	}
 }
