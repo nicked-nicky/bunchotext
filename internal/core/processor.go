@@ -11,10 +11,18 @@ import (
 	gitignore "github.com/sabhiram/go-gitignore"
 )
 
+// Options controls the optional filters applied during directory traversal.
+// Each field is a boolean toggle that mirrors a corresponding CLI flag.
+type Options struct {
+	UseIgnoreDirs    bool // Skip directories listed in IgnoreDirs (enabled by default)
+	RespectGitignore bool // Apply .gitignore rules from the root directory
+	IgnoreGenerated  bool // Skip generated and lock files listed in IgnoreFiles (enabled by default)
+}
+
 // ProcessDirectory scans the given rootDir for files matching the specified patternKey,
 // concatenates their contents with clear separators, and writes the result to outFile.
 // Returns an error if file creation or traversal fails.
-func ProcessDirectory(rootDir, patternKey, outFile string) error {
+func ProcessDirectory(rootDir, patternKey, outFile string, opts Options) error {
 	// Validate that the requested pattern exists in our configuration
 	extensions, ok := FilePatterns[patternKey]
 	if !ok {
@@ -36,7 +44,7 @@ func ProcessDirectory(rootDir, patternKey, outFile string) error {
 
 		// Skip directories that are in our ignore list
 		if d.IsDir() {
-			if IgnoreDirs[d.Name()] {
+			if opts.UseIgnoreDirs && IgnoreDirs[d.Name()] {
 				return filepath.SkipDir // Don't descend into ignored directories
 			}
 		}
@@ -88,7 +96,7 @@ func ProcessDirectory(rootDir, patternKey, outFile string) error {
 // has the most matching files. This enables the auto mode to intelligently select
 // the appropriate language filter without user input.
 // Returns the preset name with the highest count, or empty string if none found.
-func DetectDominantType(rootDir string) (string, error) {
+func DetectDominantType(rootDir string, useIgnoreDirs bool) (string, error) {
 	typeCount := make(map[string]int) // Track occurrence count per preset
 
 	err := filepath.WalkDir(rootDir, func(path string, d os.DirEntry, err error) error {
@@ -96,7 +104,7 @@ func DetectDominantType(rootDir string) (string, error) {
 			return err
 		}
 		if d.IsDir() {
-			if IgnoreDirs[d.Name()] {
+			if useIgnoreDirs && IgnoreDirs[d.Name()] {
 				return filepath.SkipDir
 			}
 			return nil
@@ -132,13 +140,9 @@ func DetectDominantType(rootDir string) (string, error) {
 }
 
 // ProcessDirectoryAll bundles ALL text files regardless of extension, with optional
-// filtering via IgnoreDirs and .gitignore support. This is used by the 'all' subcommand.
-// Parameters:
-//   - rootDir: directory to scan
-//   - outFile: destination file path
-//   - useIgnoreDirs: if true, skip directories listed in IgnoreDirs config
-//   - respectGitignore: if true, also apply .gitignore rules from rootDir
-func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGitignore bool) error {
+// filtering via IgnoreDirs, .gitignore, and generated/lock file rules. This is used
+// by the 'all' subcommand. Filter behavior is controlled by opts.
+func ProcessDirectoryAll(rootDir, outFile string, opts Options) error {
 	f, err := os.Create(outFile)
 	if err != nil {
 		return fmt.Errorf("failed to create output file: %w", err)
@@ -147,7 +151,7 @@ func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGit
 
 	// Optionally compile .gitignore rules if requested and file exists
 	var ignoreCompiler *gitignore.GitIgnore
-	if respectGitignore {
+	if opts.RespectGitignore {
 		gitignorePath := filepath.Join(rootDir, ".gitignore")
 		if _, err := os.Stat(gitignorePath); err == nil {
 			ignoreCompiler, err = gitignore.CompileIgnoreFile(gitignorePath)
@@ -167,11 +171,11 @@ func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGit
 		// Handle directory-level filtering
 		if d.IsDir() {
 			// Apply IgnoreDirs filter if enabled
-			if useIgnoreDirs && IgnoreDirs[d.Name()] {
+			if opts.UseIgnoreDirs && IgnoreDirs[d.Name()] {
 				return filepath.SkipDir
 			}
 			// Apply .gitignore filter to directories if enabled
-			if respectGitignore && ignoreCompiler != nil {
+			if opts.RespectGitignore && ignoreCompiler != nil {
 				relPath, _ := filepath.Rel(rootDir, path)
 				if ignoreCompiler.MatchesPath(relPath) {
 					return filepath.SkipDir
@@ -185,6 +189,11 @@ func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGit
 			return nil
 		}
 
+		// Skip generated and lock files if enabled
+		if opts.IgnoreGenerated && isIgnoredFile(path) {
+			return nil
+		}
+
 		// Compute relative path for gitignore matching on files
 		relPath, err := filepath.Rel(rootDir, path)
 		if err != nil {
@@ -192,7 +201,7 @@ func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGit
 		}
 
 		// Skip files matching .gitignore patterns if enabled
-		if respectGitignore && ignoreCompiler != nil && ignoreCompiler.MatchesPath(relPath) {
+		if opts.RespectGitignore && ignoreCompiler != nil && ignoreCompiler.MatchesPath(relPath) {
 			return nil
 		}
 
@@ -253,6 +262,21 @@ func isBinary(data []byte) bool {
 func hasExtension(path string, allowed []string) bool {
 	for _, ext := range allowed {
 		if strings.HasSuffix(path, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// isIgnoredFile reports whether the file at path should be skipped as a generated
+// artifact or lock file. Checks exact file names in IgnoreFiles and suffix
+// patterns in GeneratedSuffixes.
+func isIgnoredFile(path string) bool {
+	if IgnoreFiles[filepath.Base(path)] {
+		return true
+	}
+	for _, suffix := range GeneratedSuffixes {
+		if strings.HasSuffix(path, suffix) {
 			return true
 		}
 	}

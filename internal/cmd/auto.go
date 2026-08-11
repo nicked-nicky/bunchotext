@@ -18,7 +18,7 @@ var autoCmd = &cobra.Command{
 	// PreRunE performs auto-detection before main execution.
 	// Sets the global filetype variable for reuse in RunE.
 	PreRunE: func(cmd *cobra.Command, args []string) error {
-		detectedType, err := core.DetectDominantType(directory)
+		detectedType, err := core.DetectDominantType(directory, !noIgnoreDirs)
 		if err != nil {
 			return fmt.Errorf("failed to detect file type: %w", err)
 		}
@@ -40,9 +40,13 @@ var autoCmd = &cobra.Command{
 
 		fmt.Printf("Scanning directory: %s\n", directory)
 		fmt.Printf("Using auto-detected type: %s\n", filetype)
+		if noIgnoreDirs {
+			fmt.Printf("Including ALL directories (no IgnoreDirs filter)\n")
+		}
 		fmt.Printf("Writing to: %s\n", outputFile)
 
-		if err := core.ProcessDirectory(directory, filetype, outputFile); err != nil {
+		opts := core.Options{UseIgnoreDirs: !noIgnoreDirs}
+		if err := core.ProcessDirectory(directory, filetype, outputFile, opts); err != nil {
 			return fmt.Errorf("processing failed: %w", err)
 		}
 		fmt.Println("Done!")

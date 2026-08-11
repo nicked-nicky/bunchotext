@@ -22,7 +22,7 @@ It is specifically optimized for preparing codebases for **Large Language Models
 
 - **🚀 Fast & Lightweight:** Built in Go for quick traversal of large directories.
 - **🎯 Smart Filtering:** Supports predefined file type presets (Go, Python, TypeScript, JavaScript).
-- **🚫 Noise Reduction:** Automatically ignores common non-essential directories (`.git`, `node_modules`, `vendor`, etc.).
+- **🚫 Noise Reduction:** Automatically ignores common non-essential directories (`.git`, `node_modules`, `vendor`, etc.) and generated/lock files (`go.sum`, `package-lock.json`, `*.min.js`, source maps, etc.).
 - **📝 Clear Formatting:** Each file is separated by a header indicating the file path, making it easy for humans and AI to distinguish between files.
 - **🔧 Extensible:** Easy to add new file extensions or modify ignore rules in the source code.
 
@@ -138,10 +138,11 @@ bunchotext [command] [flags]
 
 ## Global Flags (work with all commands)
 
-| Flag       | Short | Default      | Description                              |
-| ---------- | ----- | ------------ | ---------------------------------------- |
-| `--dir`    | `-d`  | `.`          | Root directory to scan for files         |
-| `--output` | `-o`  | `output.txt` | Destination file path for bundled output |
+| Flag             | Short | Default      | Description                                      |
+| ---------------- | ----- | ------------ | ------------------------------------------------ |
+| `--dir`          | `-d`  | `.`          | Root directory to scan for files                 |
+| `--output`       | `-o`  | `output.txt` | Destination file path for bundled result         |
+| `--no-ignore-dirs` |      | `false`      | Include ignored directories (`.git`, `node_modules`, etc.) |
 
 ### Mode-Specific Flags
 
@@ -157,11 +158,12 @@ _No additional flags required_ — automatically detects the most common file ty
 
 #### All Mode (`all` subcommand)
 
-| Flag                | Default | Description                                                 |
-| ------------------- | ------- | ----------------------------------------------------------- |
-| `--gitignore`       | `false` | Respect `.gitignore` rules from the root directory          |
-| `--use-ignore-dirs` | `true`  | Exclude standard directories (`.git`, `node_modules`, etc.) |
-| `--no-ignore-dirs`  | `false` | Include ALL directories, overriding `--use-ignore-dirs`     |
+| Flag                    | Default | Description                                                       |
+| ----------------------- | ------- | ----------------------------------------------------------------- |
+| `--gitignore`           | `false` | Respect `.gitignore` rules from the root directory                |
+| `--no-ignore-generated` | `false` | Include generated/lock files (`go.sum`, `package-lock.json`, `*.min.js`, etc.) |
+
+> `--no-ignore-dirs` is a global flag (see above) and also applies to `all` mode.
 
 ### Quick Examples
 
@@ -180,6 +182,9 @@ _No additional flags required_ — automatically detects the most common file ty
 
 # 🔹 All: Bundle everything including node_modules and .git
 ./bunchotext all --no-ignore-dirs -o everything.txt
+
+# 🔹 All: Also include generated/lock files (go.sum, package-lock.json, *.min.js)
+./bunchotext all --no-ignore-generated -o with_generated.txt
 
 # 🔹 Help: View available commands and flags
 ./bunchotext --help
@@ -212,13 +217,13 @@ package core
 
 Out of the box, **bunchotext** supports the following presets:
 
-| Preset | Extensions                                       |
-| ------ | ------------------------------------------------ |
-| `go`   | `.go`, `.mod`, `.sum`                            |
-| `py`   | `.py`, `.pyw`, `.ipynb`                          |
-| `js`   | `.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc` |
-| `ts`   | `.ts`, `.tsx`, `.d.ts`, `.json`, `.jsonc`        |
-| `json` | `.json`, `.jsonc`                                |
+| Preset | Extensions                       |
+| ------ | -------------------------------- |
+| `go`   | `.go`, `.mod`, `.sum`            |
+| `py`   | `.py`, `.pyw`, `.ipynb`          |
+| `js`   | `.js`, `.jsx`, `.mjs`, `.cjs`    |
+| `ts`   | `.ts`, `.tsx`, `.d.ts`           |
+| `json` | `.json`, `.jsonc`                |
 
 > 💡 Want to add support for another language? See [Contributing](#contributing).
 
@@ -306,7 +311,8 @@ ls -lh bunchotext-*
 | All mode (unfiltered bundle)   | ✅ Completed | v1.1.0  | Bundle all text files regardless of extension                 |
 | Gitignore support              | ✅ Completed | v1.1.0  | Optional `.gitignore` pattern matching via `--gitignore`      |
 | Binary file detection          | ✅ Completed | v1.1.0  | Skip non-text files to avoid corrupt output                   |
-| `--no-ignore-dirs` flag        | ✅ Completed | v1.1.0  | Override default ignores for complete backups                 |
+| `--no-ignore-dirs` flag        | ✅ Completed | v1.1.0  | Global flag to include ignored directories (`.git`, `node_modules`) |
+| Generated/lock file filtering  | ✅ Completed | v1.1.0  | Skip `go.sum`, `package-lock.json`, `*.min.js`, source maps, etc. |
 | VS Code tasks integration      | ✅ Completed | v1.1.0  | Pre-configured build/debug tasks for contributors             |
 | License compliance docs        | ✅ Completed | v1.1.0  | `THIRD-PARTY-NOTICES.md` for dependency transparency          |
 | **Planned Features**           |             |         |                                                               |
