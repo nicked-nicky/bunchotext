@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	gitignore "github.com/sabhiram/go-gitignore"
@@ -101,9 +102,12 @@ func DetectDominantType(rootDir string) (string, error) {
 			return nil
 		}
 
-		// Match file against each preset; count first match only
-		for patternKey, extensions := range FilePatterns {
-			if hasExtension(path, extensions) {
+		// Match file against each preset; count first match only.
+		// Iterate in sorted order so the attributed preset is deterministic:
+		// files matching multiple presets (e.g. .json) always count toward the
+		// alphabetically-first preset instead of a random map iteration order.
+		for _, patternKey := range sortedKeys(FilePatterns) {
+			if hasExtension(path, FilePatterns[patternKey]) {
 				typeCount[patternKey]++
 				break // Prevent double-counting files with multiple matching extensions
 			}
@@ -114,12 +118,13 @@ func DetectDominantType(rootDir string) (string, error) {
 		return "", err
 	}
 
-	// Find the preset with maximum occurrences
+	// Find the preset with maximum occurrences.
+	// Sorted iteration guarantees deterministic tie-breaking.
 	var dominantType string
 	maxCount := 0
-	for patternKey, count := range typeCount {
-		if count > maxCount {
-			maxCount = count
+	for _, patternKey := range sortedKeys(typeCount) {
+		if typeCount[patternKey] > maxCount {
+			maxCount = typeCount[patternKey]
 			dominantType = patternKey
 		}
 	}
@@ -271,4 +276,16 @@ func skipOutputFile(path, outFile string) bool {
 	absPath, pathErr := filepath.Abs(path)
 	absOut, outErr := filepath.Abs(outFile)
 	return pathErr == nil && outErr == nil && absPath == absOut
+}
+
+// sortedKeys returns the map keys in sorted order.
+// Used where deterministic iteration order matters, since Go map iteration
+// order is intentionally random.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
