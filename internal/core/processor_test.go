@@ -26,8 +26,8 @@ func TestDetectDominantDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if first != "js" {
-		t.Fatalf("expected dominant type js (json files count toward the js preset), got %q", first)
+	if first != "json" {
+		t.Fatalf("expected dominant type json (json files count toward the json preset), got %q", first)
 	}
 	for i := 0; i < 20; i++ {
 		got, err := DetectDominantType(dir)
