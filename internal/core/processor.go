@@ -40,6 +40,11 @@ func ProcessDirectory(rootDir, patternKey, outFile string) error {
 			}
 		}
 
+		// Never bundle the output file into its own output
+		if skipOutputFile(path, outFile) {
+			return nil
+		}
+
 		// Skip files that don't match our target extensions
 		if !hasExtension(path, extensions) {
 			return nil
@@ -170,6 +175,11 @@ func ProcessDirectoryAll(rootDir, outFile string, useIgnoreDirs bool, respectGit
 			return nil
 		}
 
+		// Never bundle the output file into its own output
+		if skipOutputFile(path, outFile) {
+			return nil
+		}
+
 		// Compute relative path for gitignore matching on files
 		relPath, err := filepath.Rel(rootDir, path)
 		if err != nil {
@@ -248,4 +258,17 @@ func hasExtension(path string, allowed []string) bool {
 // Used to ensure clean formatting when concatenating files.
 func bytesEndWithNewLine(b []byte) bool {
 	return len(b) > 0 && b[len(b)-1] == '\n'
+}
+
+// skipOutputFile reports whether the given walk path is the destination output file.
+// Prevents the tool from bundling its own output (which could otherwise recursively
+// grow on subsequent runs). Compares both cleaned and absolute forms to handle
+// relative, absolute, and mixed rootDir/outFile paths.
+func skipOutputFile(path, outFile string) bool {
+	if filepath.Clean(path) == filepath.Clean(outFile) {
+		return true
+	}
+	absPath, pathErr := filepath.Abs(path)
+	absOut, outErr := filepath.Abs(outFile)
+	return pathErr == nil && outErr == nil && absPath == absOut
 }
