@@ -14,9 +14,10 @@ import (
 // Global flag variables shared across commands via persistent flags.
 // These are populated by Cobra's flag parsing before command execution.
 var (
-	outputFile string // Destination file path for bundled output
-	filetype   string // File type preset for basic mode (e.g., "go", "py")
-	directory  string // Root directory to scan for files
+	outputFile   string // Destination file path for bundled output
+	filetype     string // File type preset for basic mode (e.g., "go", "py")
+	directory    string // Root directory to scan for files
+	noIgnoreDirs bool   // Include all directories (disable IgnoreDirs filter)
 )
 
 // rootCmd represents the base command when called without subcommands.
@@ -47,9 +48,13 @@ var rootCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Scanning directory: %s\n", directory)
 		fmt.Printf("Filtering for type: %s\n", filetype)
+		if noIgnoreDirs {
+			fmt.Printf("Including ALL directories (no IgnoreDirs filter)\n")
+		}
 		fmt.Printf("Writing to: %s\n", outputFile)
 
-		if err := core.ProcessDirectory(directory, filetype, outputFile); err != nil {
+		opts := core.Options{UseIgnoreDirs: !noIgnoreDirs}
+		if err := core.ProcessDirectory(directory, filetype, outputFile, opts); err != nil {
 			return fmt.Errorf("processing failed: %w", err)
 		}
 		fmt.Println("Done!")
@@ -72,6 +77,7 @@ func init() {
 	// Persistent flags are inherited by all subcommands (auto, all)
 	rootCmd.PersistentFlags().StringVarP(&directory, "dir", "d", ".", "Directory to search for files")
 	rootCmd.PersistentFlags().StringVarP(&outputFile, "output", "o", "output.txt", "Output file path for bundled result")
+	rootCmd.PersistentFlags().BoolVar(&noIgnoreDirs, "no-ignore-dirs", false, "Include all directories, even .git, node_modules, etc. (overrides default ignoring)")
 
 	// Local flag: only applies to root command (basic mode)
 	rootCmd.Flags().StringVarP(&filetype, "type", "t", "", fmt.Sprintf("File type preset (%s)", getAvailableTypes()))

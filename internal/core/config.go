@@ -25,3 +25,38 @@ var IgnoreDirs = map[string]bool{
 	".vscode":      true, // VS Code workspace settings
 	".obsidian":    true, // Obsidian editor settings
 }
+
+// IgnoreFiles contains file names that should be skipped during traversal by default.
+// These are lock files and generated manifests that add noise without value.
+// The all mode can optionally bypass this list via the --no-ignore-generated flag.
+var IgnoreFiles = map[string]bool{
+	"package-lock.json":  true, // npm dependency lock
+	"npm-shrinkwrap.json": true, // npm pinned dependency manifest
+	"yarn.lock":           true, // Yarn dependency lock
+	"pnpm-lock.yaml":      true, // pnpm dependency lock
+	"bun.lock":            true, // Bun dependency lock
+	"bun.lockb":           true, // Bun dependency lock (binary)
+	"composer.lock":       true, // PHP Composer dependency lock
+	"Cargo.lock":          true, // Rust Cargo dependency lock
+	"poetry.lock":         true, // Python Poetry dependency lock
+	"Pipfile.lock":        true, // Python Pipenv dependency lock
+	"go.sum":              true, // Go module checksums
+	"Gemfile.lock":        true, // Ruby Bundler dependency lock
+	"packages.lock.json":  true, // NuGet dependency lock
+	"pubspec.lock":        true, // Dart/Flutter dependency lock
+	"mix.lock":            true, // Elixir Mix dependency lock
+	"Podfile.lock":        true, // CocoaPods dependency lock
+	"gradle.lockfile":     true, // Gradle dependency lock
+	"flake.lock":          true, // Nix flake lock
+	"Package.resolved":    true, // Swift Package Manager dependency lock
+	"Cartfile.resolved":   true, // Carthage dependency lock
+}
+
+// GeneratedSuffixes contains path suffixes that mark minified or generated files.
+// Files matching any of these suffixes are skipped in the all mode by default.
+var GeneratedSuffixes = []string{
+	".min.js",      // Minified JavaScript
+	".min.css",     // Minified CSS
+	".map",         // Source map files (*.js.map, *.css.map, ...)
+	".tsbuildinfo", // TypeScript incremental build info
+}
